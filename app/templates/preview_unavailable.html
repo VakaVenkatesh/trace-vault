@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Preview - trace-vault{% endblock %}
+{% block content %}
+  <h1>Preview not available</h1>
+  <p>{{ doc.filename }} is a file type that cannot be shown safely in the browser.</p>
+  {% if can_download %}
+    <p><a href="/documents/{{ doc.id }}/download">Download it instead</a></p>
+  {% else %}
+    <p>You have view-only access, so this file cannot be opened.</p>
+  {% endif %}
+  <p><a href="/documents/{{ doc.id }}">Back</a></p>
+{% endblock %}

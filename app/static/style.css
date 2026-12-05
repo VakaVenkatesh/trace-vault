@@ -1,20 +1,96 @@
 /* Deliberately plain placeholder styling. The visual design is a pending decision. */
-:root { color-scheme: light dark; }
-body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0; }
-.bar { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1.25rem; border-bottom: 1px solid #8884; }
-.brand { font-weight: 600; text-decoration: none; color: inherit; }
-nav { display: flex; gap: 1rem; align-items: center; }
-main { max-width: 36rem; margin: 2rem auto; padding: 0 1.25rem; }
-.stack { display: grid; gap: 0.9rem; }
-label { display: grid; gap: 0.25rem; }
-input { padding: 0.5rem; font: inherit; }
-button { padding: 0.55rem 1rem; font: inherit; cursor: pointer; }
-.inline { display: inline; margin: 0; }
-button.link { background: none; border: none; padding: 0; text-decoration: underline; color: inherit; }
-.error { padding: 0.6rem 0.8rem; border: 1px solid #c0392b; }
-.hint { margin: 0; font-size: 0.9rem; opacity: 0.8; }
-.notice { padding: 0.6rem 0.8rem; border: 1px solid #2e7d32; }
-.upload { margin: 1.5rem 0; }
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #8884; }
+:root {
+  color-scheme: light dark;
+}
+body {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  margin: 0;
+}
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid #8884;
+}
+.brand {
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+}
+nav {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+main {
+  max-width: 36rem;
+  margin: 2rem auto;
+  padding: 0 1.25rem;
+}
+.stack {
+  display: grid;
+  gap: 0.9rem;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+input {
+  padding: 0.5rem;
+  font: inherit;
+}
+button {
+  padding: 0.55rem 1rem;
+  font: inherit;
+  cursor: pointer;
+}
+.inline {
+  display: inline;
+  margin: 0;
+}
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: underline;
+  color: inherit;
+}
+.error {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #c0392b;
+}
+.hint {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+.notice {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #2e7d32;
+}
+.upload {
+  margin: 1.5rem 0;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid #8884;
+}
+.actions {
+  display: flex;
+  gap: 1rem;
+}
+select {
+  padding: 0.5rem;
+  font: inherit;
+}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}All documents - trace-vault{% endblock %}
+{% block content %}
+  <h1>All documents</h1>
+  <p class="hint">As an admin you can manage sharing and deletion. You cannot open file contents unless a document is shared with you.</p>
+  {% if rows %}
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Name</th><th>Owner</th><th>Size</th></tr></thead>
+        <tbody>
+        {% for d, owner_email in rows %}
+          <tr>
+            <td><a href="/documents/{{ d.id }}">{{ d.filename }}</a></td>
+            <td>{{ owner_email }}</td>
+            <td>{{ human_size(d.size) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>No documents yet.</p>
+  {% endif %}
+{% endblock %}
