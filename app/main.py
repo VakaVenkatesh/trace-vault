@@ -8,7 +8,9 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.config import settings
 from app.db import SessionLocal
 from app.models import User
-from app.routes import auth, pages
+from app.files import MAX_REQUEST_BYTES
+from app.limits import BodyLimitMiddleware
+from app.routes import auth, documents, pages
 from app.security import hash_password
 
 
@@ -49,6 +51,9 @@ class SecurityHeaders(BaseHTTPMiddleware):
 
 app = FastAPI(title="trace-vault", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(SecurityHeaders)
+# Added last, so it is the outermost layer and sees the raw request first.
+app.add_middleware(BodyLimitMiddleware, limits={"/documents/upload": MAX_REQUEST_BYTES})
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(pages.router)
 app.include_router(auth.router)
+app.include_router(documents.router)

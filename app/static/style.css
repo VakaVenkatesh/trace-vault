@@ -13,3 +13,8 @@ button { padding: 0.55rem 1rem; font: inherit; cursor: pointer; }
 button.link { background: none; border: none; padding: 0; text-decoration: underline; color: inherit; }
 .error { padding: 0.6rem 0.8rem; border: 1px solid #c0392b; }
 .hint { margin: 0; font-size: 0.9rem; opacity: 0.8; }
+.notice { padding: 0.6rem 0.8rem; border: 1px solid #2e7d32; }
+.upload { margin: 1.5rem 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #8884; }

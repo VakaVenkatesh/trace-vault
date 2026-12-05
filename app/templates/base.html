@@ -11,6 +11,7 @@
     <a class="brand" href="/">trace-vault</a>
     <nav>
       {% if user %}
+        <a href="/documents">My documents</a>
         <span class="who">{{ user.email }}</span>
         <form method="post" action="/logout" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

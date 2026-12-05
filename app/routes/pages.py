@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -12,6 +13,8 @@ router = APIRouter()
 
 @router.get("/")
 def home(request: Request, user: User | None = Depends(current_user)):
+    if user:
+        return RedirectResponse("/documents", status_code=303)
     return render(request, "home.html", {"user": user})
 
 
