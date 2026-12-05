@@ -5,13 +5,13 @@ from sqlalchemy import select, update
 from app.db import SessionLocal
 from app.main import seed_admin
 from app.models import User, UserSession, utcnow
-from tests.conftest import csrf_from, login, signup
+from tests.conftest import csrf_from, is_logged_in, login, signup
 
 
 def test_signup_logs_in_and_stores_only_a_hash(client):
     r = signup(client)
     assert r.status_code == 303
-    assert "alice@example.com" in client.get("/").text
+    assert "alice@example.com" in client.get("/documents").text
     with SessionLocal() as db:
         user = db.execute(select(User)).scalar_one()
         assert user.password_hash.startswith("$argon2")
@@ -56,7 +56,7 @@ def test_login_works_with_correct_password(client):
     signup(client)
     client.cookies.clear()
     assert login(client).status_code == 303
-    assert "alice@example.com" in client.get("/").text
+    assert is_logged_in(client)
 
 
 def test_post_without_csrf_token_is_refused(client):
@@ -69,13 +69,13 @@ def test_post_without_csrf_token_is_refused(client):
 def test_logout_destroys_session_server_side(client):
     signup(client)
     old_cookie = client.cookies.get("tv_session")
-    r = client.post("/logout", data={"csrf_token": csrf_from(client, "/")})
+    r = client.post("/logout", data={"csrf_token": csrf_from(client, "/documents")})
     assert r.status_code == 303
     with SessionLocal() as db:
         assert db.execute(select(UserSession)).first() is None
     # Replaying the old cookie must not work, even though the browser kept a copy.
     client.cookies.set("tv_session", old_cookie)
-    assert "alice@example.com" not in client.get("/").text
+    assert not is_logged_in(client)
 
 
 def test_absolute_expiry(client):
@@ -83,7 +83,7 @@ def test_absolute_expiry(client):
     with SessionLocal() as db:
         db.execute(update(UserSession).values(expires_at=utcnow() - timedelta(seconds=1)))
         db.commit()
-    assert "alice@example.com" not in client.get("/").text
+    assert not is_logged_in(client)
 
 
 def test_idle_timeout(client):
@@ -91,7 +91,7 @@ def test_idle_timeout(client):
     with SessionLocal() as db:
         db.execute(update(UserSession).values(last_seen_at=utcnow() - timedelta(hours=2)))
         db.commit()
-    assert "alice@example.com" not in client.get("/").text
+    assert not is_logged_in(client)
 
 
 def test_security_headers_present(client):

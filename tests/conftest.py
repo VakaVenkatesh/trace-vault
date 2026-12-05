@@ -39,7 +39,7 @@ def migrated_database():
 @pytest.fixture(autouse=True)
 def clean_tables():
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE users, sessions CASCADE"))
+        conn.execute(text("TRUNCATE users, sessions, documents, document_blobs CASCADE"))
     yield
 
 
@@ -65,3 +65,8 @@ def login(client, email="alice@example.com", password="correct horse 9"):
     return client.post(
         "/login", data={"email": email, "password": password, "csrf_token": csrf_from(client, "/login")}
     )
+
+
+def is_logged_in(client) -> bool:
+    """A logged-in user gets the documents page; everyone else is redirected to /login."""
+    return client.get("/documents").status_code == 200
