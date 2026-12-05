@@ -25,6 +25,14 @@ from sqlalchemy import text  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 
+# Argon2 is deliberately slow. Tests sign up many users, so use the cheapest settings here
+# (production code keeps the library defaults).
+import app.security as _security  # noqa: E402
+from argon2 import PasswordHasher  # noqa: E402
+
+_security._hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
+_security._DUMMY_HASH = _security._hasher.hash("not-a-real-password")
+
 
 @pytest.fixture(scope="session", autouse=True)
 def migrated_database():
@@ -39,7 +47,7 @@ def migrated_database():
 @pytest.fixture(autouse=True)
 def clean_tables():
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE users, sessions, documents, document_blobs CASCADE"))
+        conn.execute(text("TRUNCATE users, sessions, documents, document_blobs, grants CASCADE"))
     yield
 
 
@@ -70,3 +78,19 @@ def login(client, email="alice@example.com", password="correct horse 9"):
 def is_logged_in(client) -> bool:
     """A logged-in user gets the documents page; everyone else is redirected to /login."""
     return client.get("/documents").status_code == 200
+
+
+@pytest.fixture
+def make_client():
+    """Factory for extra browsers, each with its own cookie jar (so several users can be logged in at once)."""
+    opened = []
+
+    def factory() -> TestClient:
+        c = TestClient(app, follow_redirects=False)
+        c.__enter__()
+        opened.append(c)
+        return c
+
+    yield factory
+    for c in opened:
+        c.__exit__(None, None, None)
