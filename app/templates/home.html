@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if user %}
+    <h1>Welcome</h1>
+    <p>You are signed in as {{ user.email }}.</p>
+    <p>Your documents will appear here.</p>
+  {% else %}
+    <h1>Share documents with exactly the people you choose</h1>
+    <p>Upload a file, decide who can view or download it, and revoke access at any time. Every action is recorded.</p>
+    <p><a href="/signup">Create an account</a> or <a href="/login">log in</a>.</p>
+  {% endif %}
+{% endblock %}
