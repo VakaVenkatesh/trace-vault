@@ -1,11 +1,18 @@
 # trace-vault
 
-Secure document sharing: private by default, shared per user at *view* or *download* level,
-revocable instantly, with a tamper-evident audit trail.
+Secure document sharing: documents are private by default, shared per user at view or download level,
+and access can be revoked instantly.
 
 Stack: Python 3.12, FastAPI, Jinja2 templates, PostgreSQL (SQLAlchemy 2 + Alembic), deployed on Render + Neon.
 
-> Status: work in progress. Step 1 done: accounts, server-side sessions, CSRF, migrations, CI.
+## Features
+
+- Accounts with server-side sessions and Argon2 password hashing
+- Upload (up to 10 MB, any file type), private until shared
+- Share with another user at view or download level; sharing again changes the level
+- Revoke access (effective on the next request) and delete documents
+- Admin listing of all documents; admins manage sharing and deletion but cannot open file contents unless granted access
+- All authorisation is checked on the server in `app/authz.py`
 
 ## Run locally (Windows)
 
@@ -35,4 +42,4 @@ All settings are environment variables; see `.env.example`. Nothing secret is co
 
 ## Security notes
 
-See `THREATS.md` (threats, defences, and the tests that prove them) and `PROMPTS.md` (AI usage log).
+`THREATS.md` lists the threats considered, the defences, and the tests that cover them. `PROMPTS.md` is the AI usage log.
