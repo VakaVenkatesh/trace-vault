@@ -74,7 +74,6 @@ def signup(
             {"error": "An account with this email already exists.", "email": email},
             status_code=400,
         )
-    # AUDIT (Step 4): record "signup" here, in the same transaction.
     return _redirect_with_session(db, user)
 
 
@@ -96,9 +95,7 @@ def login(
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
     ok = verify_password(password, user.password_hash if user else None)
     if not ok or user is None:
-        # AUDIT (Step 4): record a failed login here.
         return render(request, "login.html", {"error": GENERIC_LOGIN_ERROR, "email": email}, status_code=400)
-    # AUDIT (Step 4): record a successful login here, in the same transaction.
     return _redirect_with_session(db, user)
 
 
