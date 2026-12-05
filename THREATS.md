@@ -12,7 +12,15 @@ Fill this in as you build each feature. Do not list a test that does not exist.
 | 5 | Learning whether an email has an account via login | Same error for wrong password and unknown email | `test_login_wrong_password_and_unknown_email_give_same_message` |
 | 6 | Weak or leaked passwords | Argon2 hashing, password rule | `test_signup_logs_in_and_stores_only_a_hash`, `test_weak_passwords_rejected` |
 | 7 | Stale sessions | 8 h absolute and 60 min idle expiry | `test_absolute_expiry`, `test_idle_timeout` |
+| 8 | Huge upload exhausting memory or disk | 10 MB cap enforced while the body streams in (`app/limits.py`) and again on the file (`app/routes/documents.py`) | `test_file_over_limit_is_rejected_and_nothing_stored`, `test_huge_body_is_cut_off_even_without_content_length` |
+| 9 | Malicious filename (path tricks, HTML injection) | `clean_filename` keeps only the last path part; name is a label, never a disk path; templates escape output | `test_filename_is_cleaned`, `test_filename_is_escaped_in_html` |
+| 10 | Uploading as someone else by sending an owner id | Owner is always the logged-in user, form fields are ignored | `test_owner_is_the_logged_in_user` |
+| 11 | Uploading without logging in, or cross-site upload | `require_user` plus CSRF token on the upload route | `test_upload_requires_login`, `test_upload_without_csrf_is_refused` |
+| 12 | Another user seeing my documents in their list | List query filters by `owner_id`; documents are private until shared | `test_documents_are_private_by_default` |
+| 13 | Injecting text through the success-message link | Only fixed message keys are accepted | `test_unknown_message_key_shows_nothing` |
+| 14 | Listing pages loading file contents | Bytes live in a separate table that list queries never touch | `test_listing_never_reads_file_bytes` |
 
 ## Known gaps (be honest here)
 
+- The uploader's declared content type is untrusted; how files are served (view vs download) is decided in Step 3.
 - Signup reveals whether an email is already registered. No rate limiting yet.
