@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, LargeBinary, String, Uuid, func, false
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, LargeBinary, String, Text, Uuid, func, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -88,3 +88,37 @@ class Grant(Base):
     )
     level: Mapped[str] = mapped_column(String(10), nullable=False)
     granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+AUDIT_ACTIONS = (
+    "signup", "login", "login_failed", "logout",
+    "upload", "share", "revoke", "view", "download", "delete", "access_denied",
+)
+
+
+class AuditEntry(Base):
+    """One row per security-relevant action. Append-only (database triggers enforce it).
+
+    Each row stores the hash of the row before it (prev_hash) and its own hash
+    (entry_hash), so editing or removing any row breaks the chain after it.
+    actor_id, document_id and target_user_id are plain values, not foreign keys,
+    so the log never depends on other rows still existing.
+    """
+
+    __tablename__ = "audit_log"
+    __table_args__ = (
+        CheckConstraint(
+            "action in (" + ", ".join(f"'{a}'" for a in AUDIT_ACTIONS) + ")", name="ck_audit_log_action"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    actor_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    target_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    entry_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
