@@ -13,6 +13,7 @@ from app.models import User
 from app.files import MAX_REQUEST_BYTES
 from app.limits import BodyLimitMiddleware
 from app.routes import admin, auth, documents, pages, sharing
+from app.routes import audit_pages
 from app.security import hash_password
 
 
@@ -61,6 +62,7 @@ app.include_router(auth.router)
 app.include_router(documents.router)
 app.include_router(sharing.router)
 app.include_router(admin.router)
+app.include_router(audit_pages.router)
 
 
 @app.exception_handler(StarletteHTTPException)

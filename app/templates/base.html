@@ -12,8 +12,8 @@
       <nav>
         {% block nav %} {% if user %}
         <a href="/documents">My documents</a>
-        {% if user.is_admin %}<a href="/admin/documents">All documents</a>{%
-        endif %}
+        {% if user.is_admin %}<a href="/admin/documents">All documents</a
+        ><a href="/admin/audit">Audit log</a>{% endif %}
         <span class="who">{{ user.email }}</span>
         <form method="post" action="/logout" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
