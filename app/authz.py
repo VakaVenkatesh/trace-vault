@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.models import Document, Grant, User
 
 LEVEL_RANK = {"view": 1, "download": 2}
@@ -33,6 +34,20 @@ def parse_id(raw: str) -> uuid.UUID:
         return uuid.UUID(raw)
     except ValueError:
         raise not_found()
+
+
+def deny(db: Session, user: User, document: Document, attempt: str, reason: str, status: int, message: str):
+    """Record the refused attempt (it is a security-relevant event), then refuse.
+
+    Only requests naming a document that really exists are recorded; random or
+    malformed ids are not, so guessing cannot fill the log with junk entries.
+    The entry is committed here because the request is about to end with an error.
+    """
+    audit.record(
+        db, "access_denied", actor=user, document_id=document.id, detail=f"attempt={attempt} reason={reason}"
+    )
+    db.commit()
+    raise HTTPException(status_code=status, detail=message)
 
 
 @dataclass(frozen=True)
@@ -54,7 +69,7 @@ class Access:
         return self.is_owner or self.is_admin
 
 
-def load_access(db: Session, user: User, raw_id: str) -> Access:
+def load_access(db: Session, user: User, raw_id: str, attempt: str = "open") -> Access:
     """Work out what this user is to this document, from the live database.
 
     Raises 404 unless the user is the owner, an admin, or holds a grant.
@@ -75,27 +90,39 @@ def load_access(db: Session, user: User, raw_id: str) -> Access:
         ).scalar_one_or_none()
 
     if not (is_owner or user.is_admin or grant_level):
-        raise not_found()  # a stranger learns nothing, not even that the document exists
+        # a stranger learns nothing, not even that the document exists
+        deny(db, user, document, attempt, "not_shared", 404, "Not found")
     return Access(document=document, is_owner=is_owner, is_admin=user.is_admin, grant_level=grant_level)
 
 
 def require_content(db: Session, user: User, raw_id: str, needed: str) -> Access:
     """For /view (needed="view") and /download (needed="download")."""
-    access = load_access(db, user, raw_id)
+    access = load_access(db, user, raw_id, attempt=needed)
     if access.content_rank >= LEVEL_RANK[needed]:
         return access
     if access.content_rank == 1:  # has a view grant, wants more
-        raise HTTPException(status_code=403, detail="You only have view access to this document.")
+        deny(db, user, access.document, needed, "view_only", 403, "You only have view access to this document.")
     # an admin with no grant
-    raise HTTPException(
-        status_code=403,
-        detail="Admins can manage sharing, but cannot open file contents unless the document is shared with them.",
+    deny(
+        db, user, access.document, needed, "admin_no_grant", 403,
+        "Admins can manage sharing, but cannot open file contents unless the document is shared with them.",
     )
 
 
-def require_manage(db: Session, user: User, raw_id: str) -> Access:
-    """For share, revoke and delete: owner or admin only."""
-    access = load_access(db, user, raw_id)
+def require_manage(db: Session, user: User, raw_id: str, attempt: str) -> Access:
+    """For share, revoke and delete: owner or admin only. `attempt` names the action, for the audit trail."""
+    access = load_access(db, user, raw_id, attempt=attempt)
     if not access.can_manage:
-        raise HTTPException(status_code=403, detail="Only the owner of a document can do this.")
+        deny(db, user, access.document, attempt, "not_owner", 403, "Only the owner of a document can do this.")
     return access
+
+
+def require_audit_access(db: Session, user: User, raw_id: str) -> Document:
+    """For a document's audit trail: owner or admin only. Works for deleted documents too,
+    because the history of a deleted document must stay readable."""
+    document = db.execute(select(Document).where(Document.id == parse_id(raw_id))).scalar_one_or_none()
+    if document is None:
+        raise not_found()
+    if not (document.owner_id == user.id or user.is_admin):
+        deny(db, user, document, "audit", "not_owner", 404, "Not found")
+    return document
