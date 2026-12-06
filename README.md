@@ -3,6 +3,8 @@
 Secure document sharing: documents are private by default, shared per user at view or download level,
 and access can be revoked instantly.
 
+Live site: https://trace-vault-5yql.onrender.com
+
 Stack: Python 3.12, FastAPI, Jinja2 templates, PostgreSQL (SQLAlchemy 2 + Alembic), deployed on Render + Neon.
 
 ## Features
