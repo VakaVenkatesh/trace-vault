@@ -13,6 +13,8 @@ Stack: Python 3.12, FastAPI, Jinja2 templates, PostgreSQL (SQLAlchemy 2 + Alembi
 - Revoke access (effective on the next request) and delete documents
 - Admin listing of all documents; admins manage sharing and deletion but cannot open file contents unless granted access
 - All authorisation is checked on the server in `app/authz.py`
+- Audit trail for signup, login (successful and failed), logout, upload, share, revoke, view, download, delete and refused access attempts
+- The audit log is append-only (database triggers) and hash-chained; owners read the trail of their documents and admins read all of it
 
 ## Run locally (Windows)
 
@@ -35,6 +37,14 @@ Tests use a separate database (they empty its tables). Create it once and put it
 ```
 python -m pytest -q
 ```
+
+## Verify the audit trail
+
+```
+python -m app.verify_audit
+```
+
+Prints how many entries were verified, or the first entry where the hash chain breaks. The admin audit page shows the same result.
 
 ## Configuration
 
