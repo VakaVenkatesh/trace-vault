@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.authz import Access, load_access, require_content
 from app.db import get_db
 from app.deps import require_user
@@ -100,6 +101,9 @@ def upload(
     db.add(document)
     db.flush()  # assigns document.id
     db.add(DocumentBlob(document_id=document.id, data=data))
+    audit.record(
+        db, "upload", actor=user, document_id=document.id, detail=f"filename={document.filename} size={document.size}"
+    )
     db.commit()
     return RedirectResponse("/documents?msg=uploaded", status_code=303)
 
@@ -162,6 +166,11 @@ def view_document(
 
         raise not_found()
     kind = sniff_inline_type(blob.data)
+    audit.record(
+        db, "view", actor=user, document_id=access.document.id,
+        detail=f"served={'inline' if kind else 'preview_unavailable'}",
+    )
+    db.commit()
     if kind is None:
         return render(
             request,
@@ -190,6 +199,8 @@ def download_document(
         from app.authz import not_found
 
         raise not_found()
+    audit.record(db, "download", actor=user, document_id=access.document.id)
+    db.commit()
     return Response(
         blob.data,
         headers={

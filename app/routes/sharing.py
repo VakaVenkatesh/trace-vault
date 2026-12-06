@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
+from app import audit
 from app.authz import LEVEL_RANK, require_manage
 from app.db import get_db
 from app.deps import require_user
@@ -27,12 +28,15 @@ def share(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    access = require_manage(db, user, doc_id)  # owner or admin only
+    access = require_manage(db, user, doc_id, "share")  # owner or admin only
     if level not in LEVEL_RANK:
         return render_detail(request, db, user, access, error="Choose view or download.", status_code=400)
 
     target = db.execute(select(User).where(User.email == normalise_email(email))).scalar_one_or_none()
-    if target is not None and target.id != access.document.owner_id:
+    outcome = "no_such_user"
+    if target is not None and target.id == access.document.owner_id:
+        outcome = "owner_already_has_access"
+    elif target is not None:
         # One row per (document, user). Sharing again simply updates the level.
         now = utcnow()
         db.execute(
@@ -40,6 +44,12 @@ def share(
             .values(document_id=access.document.id, user_id=target.id, level=level, granted_at=now)
             .on_conflict_do_update(index_elements=[Grant.document_id, Grant.user_id], set_={"level": level, "granted_at": now})
         )
+        outcome = "granted"
+    audit.record(
+        db, "share", actor=user, document_id=access.document.id,
+        target_user_id=target.id if target else None,
+        detail=f"outcome={outcome} level={level} target={normalise_email(email)[:254]}",
+    )
     # The HTTP answer is identical whether the email is unknown, the owner's own, or a real grantee,
     # so it cannot be used to find out which emails have accounts.
     db.commit()
@@ -54,13 +64,19 @@ def revoke(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    access = require_manage(db, user, doc_id)
+    access = require_manage(db, user, doc_id, "revoke")
     try:
         target_id = uuid.UUID(user_id)
     except ValueError:
         return render_detail(request, db, user, access, error="Unknown user.", status_code=400)
     # Deleting the row IS the revocation. The next request from that user finds no grant.
-    db.execute(delete(Grant).where(Grant.document_id == access.document.id, Grant.user_id == target_id))
+    removed = db.execute(
+        delete(Grant).where(Grant.document_id == access.document.id, Grant.user_id == target_id)
+    ).rowcount
+    audit.record(
+        db, "revoke", actor=user, document_id=access.document.id, target_user_id=target_id,
+        detail=f"outcome={'revoked' if removed else 'no_grant'}",
+    )
     db.commit()
     return RedirectResponse(f"/documents/{access.document.id}?msg=revoked", status_code=303)
 
@@ -72,7 +88,7 @@ def confirm_delete(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    access = require_manage(db, user, doc_id)
+    access = require_manage(db, user, doc_id, "delete")
     return render(request, "confirm_delete.html", {"user": user, "doc": access.document})
 
 
@@ -82,12 +98,13 @@ def delete_document(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    access = require_manage(db, user, doc_id)
+    access = require_manage(db, user, doc_id, "delete")
     doc = access.document
     # Remove the bytes and every grant. The documents row stays as a tombstone
     # (deleted_at set) so the audit trail can still refer to it.
     db.execute(delete(DocumentBlob).where(DocumentBlob.document_id == doc.id))
     db.execute(delete(Grant).where(Grant.document_id == doc.id))
     db.get(Document, doc.id).deleted_at = utcnow()
+    audit.record(db, "delete", actor=user, document_id=doc.id, detail=f"filename={doc.filename}")
     db.commit()
     return RedirectResponse("/documents?msg=deleted", status_code=303)

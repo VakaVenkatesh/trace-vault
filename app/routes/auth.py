@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.config import settings
 from app.db import get_db
 from app.deps import current_user
@@ -74,6 +75,7 @@ def signup(
             {"error": "An account with this email already exists.", "email": email},
             status_code=400,
         )
+    audit.record(db, "signup", actor=user)
     return _redirect_with_session(db, user)
 
 
@@ -95,12 +97,20 @@ def login(
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
     ok = verify_password(password, user.password_hash if user else None)
     if not ok or user is None:
+        audit.record(
+            db, "login_failed", actor=user, actor_email=email,
+            detail="reason=bad_password" if user else "reason=unknown_email",
+        )
+        db.commit()
         return render(request, "login.html", {"error": GENERIC_LOGIN_ERROR, "email": email}, status_code=400)
+    audit.record(db, "login", actor=user)
     return _redirect_with_session(db, user)
 
 
 @router.post("/logout", dependencies=[Depends(verify_csrf)])
-def logout(request: Request, db: Session = Depends(get_db)):
+def logout(request: Request, user: User | None = Depends(current_user), db: Session = Depends(get_db)):
+    if user is not None:
+        audit.record(db, "logout", actor=user)
     destroy_session(db, request.cookies.get(COOKIE_NAME))
     db.commit()
     response = RedirectResponse("/", status_code=303)
