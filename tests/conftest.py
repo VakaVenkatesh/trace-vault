@@ -47,7 +47,10 @@ def migrated_database():
 @pytest.fixture(autouse=True)
 def clean_tables():
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE users, sessions, documents, document_blobs, grants CASCADE"))
+        # The audit table refuses TRUNCATE by design, so the test cleanup switches its triggers off briefly.
+        conn.execute(text("ALTER TABLE audit_log DISABLE TRIGGER USER"))
+        conn.execute(text("TRUNCATE users, sessions, documents, document_blobs, grants, audit_log CASCADE"))
+        conn.execute(text("ALTER TABLE audit_log ENABLE TRIGGER USER"))
     yield
 
 
