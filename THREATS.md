@@ -49,7 +49,7 @@ Each row gives the threat, what stops it in the code, and the tests that cover i
 - The share answer is identical for known and unknown emails, but the unknown-email path does slightly less work, so a very precise timing measurement might tell them apart.
 - Signup still says an email is already registered, so account existence can be learned there. No rate limiting yet.
 - The uploader's declared content type is stored but never trusted for serving.
-- The hash chain uses plain SHA-256 with no secret key. Someone with write access to the database who also switches the trigger off could recompute every hash and not be detected.
+- The hash chain uses plain SHA-256 with no secret key. It detects accidental corruption and casual row edits, but someone with write access to the database who also switches the trigger off could recompute every hash and not be detected. Keying the hash (HMAC) with a secret held only by the server would close that gap, at the cost of one more environment variable: if that key were changed or lost, every earlier entry would fail verification.
 - Removing the newest entries leaves a valid, shorter chain. Nothing outside the database records the latest hash.
 - The app connects as the table owner, so a person with database access can disable the triggers. A separate restricted database user would prevent that.
 - Every refused attempt on an existing document is a database write, and there is no rate limiting yet.
