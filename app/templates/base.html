@@ -8,22 +8,40 @@
   </head>
   <body>
     <header class="bar">
-      <a class="brand" href="/">trace-vault</a>
-      <nav>
-        {% block nav %} {% if user %}
-        <a href="/documents">My documents</a>
-        {% if user.is_admin %}<a href="/admin/documents">All documents</a
-        ><a href="/admin/audit">Audit log</a>{% endif %}
-        <span class="who">{{ user.email }}</span>
-        <form method="post" action="/logout" class="inline">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-          <button type="submit" class="link">Log out</button>
-        </form>
-        {% else %}
-        <a href="/login">Log in</a>
-        <a href="/signup">Sign up</a>
-        {% endif %} {% endblock %}
-      </nav>
+      <div class="bar-inner">
+        <a class="brand" href="/">
+          <svg
+            class="brand-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <rect x="9" y="10" width="6" height="5" rx="1" />
+            <path d="M10 10V8a2 2 0 1 1 4 0v2" />
+          </svg>
+          <span>trace-vault</span>
+        </a>
+        <nav>
+          {% block nav %} {% if user %}
+          <a href="/documents">My documents</a>
+          {% if user.is_admin %}<a href="/admin/documents">All documents</a
+          ><a href="/admin/audit">Audit log</a>{% endif %}
+          <span class="who">{{ user.email }}</span>
+          <form method="post" action="/logout" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <button type="submit" class="link">Log out</button>
+          </form>
+          {% else %}
+          <a href="/login">Log in</a>
+          <a href="/signup">Sign up</a>
+          {% endif %} {% endblock %}
+        </nav>
+      </div>
     </header>
     <main>{% block content %}{% endblock %}</main>
   </body>

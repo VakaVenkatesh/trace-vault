@@ -1,12 +1,38 @@
 {% extends "base.html" %}
 {% block content %}
   {% if user %}
-    <h1>Welcome</h1>
-    <p>You are signed in as {{ user.email }}.</p>
-    <p>Your documents will appear here.</p>
+    <section class="card hero-card">
+      <span class="hero-kicker">Authenticated session</span>
+      <h1>Welcome</h1>
+      <p>You are signed in as <strong>{{ user.email }}</strong>.</p>
+      <p>Your documents will appear here.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/documents">My documents</a>
+      </div>
+    </section>
   {% else %}
-    <h1>Share documents with exactly the people you choose</h1>
-    <p>Upload a file, decide who can view or download it, and revoke access at any time. Every action is recorded.</p>
-    <p><a href="/signup">Create an account</a> or <a href="/login">log in</a>.</p>
+    <section class="card hero-card">
+      <span class="hero-kicker">Zero-trust document vault</span>
+      <h1>Share documents with exactly the people you choose</h1>
+      <p class="hero-lead">Upload a file, decide who can view or download it, and revoke access at any time. Every action is recorded.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/signup">Create an account</a>
+        <a class="btn btn-secondary" href="/login">Log in</a>
+      </div>
+      <div class="hero-pillars">
+        <div class="pillar">
+          <span class="pillar-title">Private by default</span>
+          <span class="pillar-desc">No access until explicitly granted by the owner.</span>
+        </div>
+        <div class="pillar">
+          <span class="pillar-title">Instant revocation</span>
+          <span class="pillar-desc">Revoked links and permissions fail on the next request.</span>
+        </div>
+        <div class="pillar">
+          <span class="pillar-title">Verified audit log</span>
+          <span class="pillar-desc">Append-only, hash-chained record of every event.</span>
+        </div>
+      </div>
+    </section>
   {% endif %}
 {% endblock %}

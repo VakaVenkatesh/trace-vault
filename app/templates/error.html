@@ -2,7 +2,13 @@
 {% block title %}{{ title }} - trace-vault{% endblock %}
 {% block nav %}<a href="/">Home</a>{% endblock %}
 {% block content %}
-  <h1>{{ title }}</h1>
-  <p>{{ detail }}</p>
-  <p><a href="/">Back to the start</a></p>
+  <div class="auth-wrap">
+    <section class="card card-danger">
+      <h1>{{ title }}</h1>
+      <p>{{ detail }}</p>
+      <div class="actions">
+        <a class="btn btn-secondary" href="/">Back to the start</a>
+      </div>
+    </section>
+  </div>
 {% endblock %}

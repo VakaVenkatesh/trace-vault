@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Delete {{ doc.filename }} - trace-vault{% endblock %}
 {% block content %}
-  <h1>Delete this document?</h1>
-  <p><strong>{{ doc.filename }}</strong> will be removed for everyone and cannot be recovered. A record of the deletion stays in the audit trail.</p>
-  <form method="post" action="/documents/{{ doc.id }}/delete" class="inline">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit">Yes, delete it</button>
-  </form>
-  <a href="/documents/{{ doc.id }}">Cancel</a>
+  <div class="auth-wrap">
+    <section class="card card-danger">
+      <h1>Delete this document?</h1>
+      <p><strong>{{ doc.filename }}</strong> will be removed for everyone and cannot be recovered. A record of the deletion stays in the audit trail.</p>
+      <div class="actions">
+        <form method="post" action="/documents/{{ doc.id }}/delete" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-danger">Yes, delete it</button>
+        </form>
+        <a class="btn btn-secondary" href="/documents/{{ doc.id }}">Cancel</a>
+      </div>
+    </section>
+  </div>
 {% endblock %}
