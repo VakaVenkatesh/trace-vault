@@ -9,7 +9,7 @@ Stack: Python 3.12, FastAPI, Jinja2 templates, PostgreSQL (SQLAlchemy 2 + Alembi
 
 ## Features
 
-- Accounts with server-side sessions and Argon2 password hashing
+- Accounts with server-side sessions and Argon2 password hashing; 10 failed logins per account in 15 minutes locks that account for a while
 - Upload (up to 10 MB, any file type), private until shared
 - Share with another user at view or download level; sharing again changes the level
 - Revoke access (effective on the next request) and delete documents
