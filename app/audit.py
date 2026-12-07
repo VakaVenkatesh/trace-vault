@@ -26,6 +26,11 @@ def _clean(value: str | None, limit: int) -> str:
     return _CONTROL.sub(" ", value or "")[:limit]
 
 
+def actor_email_key(email: str) -> str:
+    """The form in which a typed email is stored in the log (control characters replaced, length capped)."""
+    return _clean(email, 254)
+
+
 def _stamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
