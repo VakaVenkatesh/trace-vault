@@ -19,6 +19,7 @@ _hasher = PasswordHasher()  # Argon2id with the library's recommended defaults
 _DUMMY_HASH = _hasher.hash("not-a-real-password")
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 MAX_PASSWORD_LEN = 128  # stops absurdly long inputs being used to burn CPU
 
 
@@ -27,7 +28,9 @@ def normalise_email(raw: str) -> str:
 
 
 def is_valid_email(email: str) -> bool:
-    return len(email) <= 254 and EMAIL_RE.match(email) is not None
+    # Control characters are refused outright. PostgreSQL cannot store a NUL byte in text,
+    # so letting one reach a query would crash the request.
+    return len(email) <= 254 and _CONTROL_CHARS.search(email) is None and EMAIL_RE.match(email) is not None
 
 
 def password_problem(password: str) -> str | None:

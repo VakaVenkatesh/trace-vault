@@ -13,7 +13,7 @@ from app.db import get_db
 from app.deps import require_user
 from app.models import Document, DocumentBlob, Grant, User, utcnow
 from app.routes.documents import render_detail
-from app.security import normalise_email
+from app.security import is_valid_email, normalise_email
 from app.web import render, verify_csrf
 
 router = APIRouter()
@@ -32,7 +32,10 @@ def share(
     if level not in LEVEL_RANK:
         return render_detail(request, db, user, access, error="Choose view or download.", status_code=400)
 
-    target = db.execute(select(User).where(User.email == normalise_email(email))).scalar_one_or_none()
+    typed = normalise_email(email)
+    target = (
+        db.execute(select(User).where(User.email == typed)).scalar_one_or_none() if is_valid_email(typed) else None
+    )
     outcome = "no_such_user"
     if target is not None and target.id == access.document.owner_id:
         outcome = "owner_already_has_access"
@@ -48,7 +51,7 @@ def share(
     audit.record(
         db, "share", actor=user, document_id=access.document.id,
         target_user_id=target.id if target else None,
-        detail=f"outcome={outcome} level={level} target={normalise_email(email)[:254]}",
+        detail=f"outcome={outcome} level={level} target={typed[:254]}",
     )
     # The HTTP answer is identical whether the email is unknown, the owner's own, or a real grantee,
     # so it cannot be used to find out which emails have accounts.
@@ -73,9 +76,10 @@ def revoke(
     removed = db.execute(
         delete(Grant).where(Grant.document_id == access.document.id, Grant.user_id == target_id)
     ).rowcount
+    revoked_user = db.get(User, target_id)
     audit.record(
         db, "revoke", actor=user, document_id=access.document.id, target_user_id=target_id,
-        detail=f"outcome={'revoked' if removed else 'no_grant'}",
+        detail=f"outcome={'revoked' if removed else 'no_grant'} target={revoked_user.email if revoked_user else 'unknown'}",
     )
     db.commit()
     return RedirectResponse(f"/documents/{access.document.id}?msg=revoked", status_code=303)
