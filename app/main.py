@@ -11,7 +11,8 @@ from app.config import settings
 from app.db import SessionLocal
 from app.models import User
 from app.files import MAX_REQUEST_BYTES
-from app.limits import BodyLimitMiddleware
+from app.headers import current_security_headers
+from app.limits import DEFAULT_BODY_BYTES, BodyLimitMiddleware
 from app.routes import admin, auth, documents, pages, sharing
 from app.routes import audit_pages
 from app.security import hash_password
@@ -43,19 +44,15 @@ async def lifespan(app: FastAPI):
 class SecurityHeaders(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "same-origin"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
-        )
+        for name, value in current_security_headers().items():
+            response.headers[name] = value
         return response
 
 
 app = FastAPI(title="trace-vault", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(SecurityHeaders)
 # Added last, so it is the outermost layer and sees the raw request first.
-app.add_middleware(BodyLimitMiddleware, limits={"/documents/upload": MAX_REQUEST_BYTES})
+app.add_middleware(BodyLimitMiddleware, limits={"/documents/upload": MAX_REQUEST_BYTES}, default_limit=DEFAULT_BODY_BYTES)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(pages.router)
 app.include_router(auth.router)
