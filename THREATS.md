@@ -69,3 +69,18 @@ Each row gives the threat, what stops it in the code, and the tests that cover i
 - Blocked login attempts are not written to the audit trail; the failed attempts that caused the lock are.
 - The login throttle reads the audit table by email without a dedicated index, so it slows as the log grows.
 - HSTS is sent without the subdomain and preload options.
+
+## Checked by hand on the live site
+
+Done with three accounts in separate browser sessions on https://trace-vault-5yql.onrender.com; all of these behaved as expected.
+
+- A user with no access gets 404 on a document's page, view, download, audit and delete addresses, and the same 404 as for a made-up id
+- Logged-out visitors are sent to the login page
+- A view-only user gets 403 on the download address; after an upgrade to download it works
+- After a revoke, the next request for the page and the old download address returns 404
+- A non-owner who sends a share request directly from the browser console gets 403
+- An uploaded HTML file is shown as plain text and no script runs
+- Files over 10 MB are refused
+- The session cookie is HttpOnly and Secure, and the security headers are present on responses
+- The audit trail shows the actions and refused attempts; the admin audit page reports "Chain verified"
+- Ten failed logins on a throwaway account lock it
