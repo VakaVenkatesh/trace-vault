@@ -1,17 +1,28 @@
 # PROMPTS.md
 
-AI tools used: Claude (claude.ai chat) for planning, code and tests; Antigravity for page styling and one review of the finished app.
-This log was assembled near the end of the week from my chat history with Claude, so the entries are grouped by what happened.
+AI tools used: Claude (claude.ai chat) for planning, code and tests; Antigravity for page styling and review of the finished app.
 Repository: https://github.com/VakaVenkatesh/trace-vault
 
 ## Entries
 
-### 2026-12-05 - Claude assumed a local git repository
+### 2026-12-04 - Planning and Requirements analysis
 
-- **What I asked for:** how to commit the first two steps in logical groups.
-- **What the tool produced:** commit instructions that assumed `git init` had already been run in my project folder.
+- **What I asked for:** I asked claude to plan everything and ask me for any questions, requirements, choices - for given problem statement & instructions. Context - TrustVault.
+- **What the tool produced:** timeline, design plan and principles, tech stack and architrecture options.
+
+### 2026-12-05 - Setup
+
+- **What I asked for:** setup db, neon & render, and git repo, venv
+- **What the tool produced:** gave queries to create database, steps to setup neon string, and git commit plan.
 - **What was wrong:** I had only created an empty private repository on GitHub. Nothing on my machine was a git repository.
-- **What I did instead:** I told Claude. We cloned the repository, moved the project into the clone, checked that `.env` and `.venv` were not staged, and committed in groups. I also moved the project out of OneDrive after Claude pointed out the sync risk.
+- **What I did instead:** I told Claude, cloned the repository, moved the project into the clone, checked that `.env` and `.venv` were not staged, and committed in groups. I also moved the project out of OneDrive out the sync risk.
+
+### 2026-12-05 - Core project repo
+
+- **What I asked for:** project initial repo
+- **What the tool produced:** gave project zip file with initial files and structure, along with steps to setup.
+- **What was wrong:** It assumed psql is present, but it wasn't recognized in CLI.
+- **What I did instead:** I created dbs in pgAdmin manually. Told claude to update its memory and proceed that way.
 - **Commit:** chore: project skeleton and config
 
 ### 2026-12-05 - Upload size limit returned 400 instead of 413
@@ -22,7 +33,7 @@ Repository: https://github.com/VakaVenkatesh/trace-vault
 - **What I did instead:** the failing test caught it. Claude rewrote the middleware to replace the app's answer with a 413. A real-server test with a 20 MB file then returned 413 and a small file uploaded normally.
 - **Commit:** feat: filename cleaning and upload size limit
 
-### 2026-12-05 - A test that did not test what it claimed
+### 2026-12-06 - A test that did not test what it claimed
 
 - **What I asked for:** tests for the upload page, including filenames with HTML in them.
 - **What the tool produced:** a filename-escaping test using `<script>alert(1)</script>.txt`.
@@ -34,7 +45,7 @@ Repository: https://github.com/VakaVenkatesh/trace-vault
 
 - **What I asked for:** that nothing addressed to me, such as suggestions or tasks, is written inside any file, because I commit files without reading them.
 - **What the tool produced:** code comments marked "AUDIT (Step 4)", instruction text inside `PROMPTS.md` and `THREATS.md`, and a stale status line in `README.md`.
-- **What was wrong:** these were notes to me inside files that get committed.
+- **What was wrong:** these were notes to me inside files that might get committed.
 - **What I did instead:** Claude removed all of them and re-ran the tests (59 passed). From then on notes came only in the chat.
 - **Commit:** feat: share, revoke, view, download, delete and admin listing; docs: threats 15 to 28, clean prompts and readme
 
@@ -51,10 +62,10 @@ Repository: https://github.com/VakaVenkatesh/trace-vault
 - **What I asked for:** the audit trail step with its pages and routes.
 - **What the tool produced:** a module `app/audit.py` and a routes module also called `audit.py`. When Claude staged the files for me, one overwrote the other.
 - **What was wrong:** the delivered set was missing a file, and the app would not have started.
-- **What I did instead:** Claude noticed while staging, renamed the routes module to `audit_pages.py`, updated the import in `main.py`, and re-ran all 86 tests.
+- **What I did instead:** noticed while staging, renamed the routes module to `audit_pages.py`, updated the import in `main.py`, and re-ran tests.
 - **Commit:** feat: audit trail pages for owners and admins
 
-### 2026-12-06 - Keep-warm pinger would have used up the database's free hours
+### 2026-12-07 - Keep-warm pinger would have used up the database's free hours
 
 - **What I asked for:** a way to stop Render's free instance sleeping when graders open the site.
 - **What the tool produced:** the option "a pinger hitting /healthz every 10 minutes", where `/healthz` runs a database query.
@@ -62,12 +73,20 @@ Repository: https://github.com/VakaVenkatesh/trace-vault
 - **What I did instead:** a `/ping` route that never touches the database, used by both Render's health check and UptimeRobot, plus `.python-version` pinned to 3.12. A test records the database statements to show `/ping` runs none.
 - **Commit:** feat: database-free ping endpoint and deploy config tests; chore: render blueprint and python version
 
+### 2026-12-07 - Styling and testing app with various ui themes
+
+- **What I asked for:** to give simple thematic styles for app
+- **What the tool produced:** provided various designs
+- **What was wrong:** changed order of name and value in the hidden CSRF input. The tests found it with a pattern that depends on that order.
+- **What I did instead:** I defined some ruled while changing style themes to keep logic safe
+- **Commit:** style: apply styles of security theme
+
 ### 2026-12-07 - Access control: viewing hands the original file to view-only users
 
 - **What I asked for:** view-only users must not be able to download, enforced on the server.
 - **What the tool produced:** `/download` refuses view-only users with a 403, but `/view` sends the original file inline.
 - **What was wrong:** the rule is enforced only at `/download`. A view-only user's browser save button, or a script using their session on `/view`, gets the same bytes.
-- **What I did instead:** I asked whether we could build our own viewer. Claude described a server-rendered viewer with watermarks, and its costs and limits. I chose not to build it and to document the limit. THREATS.md states it precisely, and two tests pin down what `/view` does (inline, `no-store`) and that `/download` stays refused.
+- **What I did instead:** I asked whether we could build our own viewer. Claude described a server-rendered viewer with watermarks, and its costs and limits. I chose not to build it and to document the limit.
 - **Commit:** docs: document view-only copying limit and test view headers
 
 ### 2026-12-07 - Access control and audit trail: gaps found by a second AI review
@@ -86,7 +105,7 @@ Repository: https://github.com/VakaVenkatesh/trace-vault
 - **What I did instead:** the lock now looks up the same cleaned form of the email that the audit log stores.
 - **Commit:** feat: end old sessions on login and throttle repeated failed logins
 
-### 2026-12-07 - Rejected: keying the audit hash with the app secret
+### 2026-12-08 - Rejected: keying the audit hash with the app secret
 
 - **What I asked for:** an audit trail that shows tampering.
 - **What the tool produced:** the review suggested keying the chain with the secret key. Claude pointed out that the entries already stored on the live database were hashed without a key, so verification would immediately report "Chain broken", and a changed secret would break every entry.
