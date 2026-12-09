@@ -1,57 +1,62 @@
-{% extends "base.html" %}
-{% block title %}{{ title }} - trace-vault{% endblock %}
-{% block content %}
-  <div class="page-header">
-    <h1>{{ title }}</h1>
-  </div>
+{% extends "base.html" %} {% block title %}{{ title }} - trace-vault{% endblock
+%} {% block content %}
+<h1>{{ title }}</h1>
 
-  {% if verification %}
-    {% if verification.ok %}
-      <p class="notice" role="status">Chain verified: {{ verification.checked }} entries, none changed or removed.</p>
-    {% else %}
-      <p class="error" role="alert">Chain broken at entry {{ verification.bad_entry_id }}: {{ verification.reason }}.</p>
-    {% endif %}
-  {% endif %}
-
-  <section class="card">
-    {% if rows %}
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th><th>Time (UTC)</th><th>Who</th><th>Action</th>
-              {% if show_document %}<th>Document</th>{% endif %}
-              <th>Details</th>
-            </tr>
-          </thead>
-          <tbody>
-          {% for e, filename, deleted_at in rows %}
-            <tr>
-              <td class="mono">{{ e.id }}</td>
-              <td class="mono">{{ e.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
-              <td class="mono">{{ e.actor_email or "-" }}</td>
-              <td><span class="badge badge-action">{{ e.action }}</span></td>
-              {% if show_document %}
-                <td>
-                  {% if filename and not deleted_at %}<a class="doc-link" href="/documents/{{ e.document_id }}">{{ filename }}</a>
-                  {% elif filename %}{{ filename }} (deleted)
-                  {% else %}-{% endif %}
-                </td>
-              {% endif %}
-              <td class="mono">{{ e.detail }}</td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <p class="actions">
-        {% if page > 1 %}<a class="btn btn-secondary" href="{{ base_url }}?page={{ page - 1 }}">Newer</a>{% endif %}
-        {% if has_next %}<a class="btn btn-secondary" href="{{ base_url }}?page={{ page + 1 }}">Older</a>{% endif %}
-      </p>
-    {% else %}
-      <p class="empty-state">No entries yet.</p>
-    {% endif %}
-  </section>
-
-  <p class="section-foot"><a class="btn btn-secondary" href="{{ back_url }}">Back</a></p>
+{% if verification %} {% if verification.ok %}
+<p class="notice" role="status">
+  Chain verified: {{ verification.checked }} entries ({{ verification.keyed }}
+  protected by the secret key), none changed or removed.
+</p>
+{% else %}
+<p class="error" role="alert">
+  Chain broken at entry {{ verification.bad_entry_id }}: {{ verification.reason
+  }}.
+</p>
+{% endif %} {% endif %} {% if rows %}
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Time (UTC)</th>
+        <th>Who</th>
+        <th>Action</th>
+        {% if show_document %}
+        <th>Document</th>
+        {% endif %}
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e, filename, deleted_at in rows %}
+      <tr>
+        <td>{{ e.id }}</td>
+        <td>{{ e.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+        <td>{{ e.actor_email or "-" }}</td>
+        <td>{{ e.action }}</td>
+        {% if show_document %}
+        <td>
+          {% if filename and not deleted_at %}<a
+            href="/documents/{{ e.document_id }}"
+            >{{ filename }}</a
+          >
+          {% elif filename %}{{ filename }} (deleted) {% else %}-{% endif %}
+        </td>
+        {% endif %}
+        <td>{{ e.detail }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="actions">
+  {% if page > 1 %}<a href="{{ base_url }}?page={{ page - 1 }}">Newer</a>{%
+  endif %} {% if has_next %}<a href="{{ base_url }}?page={{ page + 1 }}"
+    >Older</a
+  >{% endif %}
+</p>
+{% else %}
+<p>No entries yet.</p>
+{% endif %}
+<p><a href="{{ back_url }}">Back</a></p>
 {% endblock %}

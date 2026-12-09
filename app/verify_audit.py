@@ -12,7 +12,7 @@ def main() -> int:
     with SessionLocal() as db:
         result = verify_chain(db)
     if result.ok:
-        print(f"OK: {result.checked} audit entries verified, chain intact.")
+        print(f"OK: {result.checked} audit entries verified ({result.keyed} keyed), chain intact.")
         return 0
     print(f"BROKEN: entry {result.bad_entry_id} - {result.reason} ({result.checked} entries verified before it).")
     return 1
