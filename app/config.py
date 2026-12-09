@@ -32,6 +32,7 @@ def _bool(name: str, default: bool) -> bool:
 class Settings:
     database_url: str
     secret_key: str
+    audit_hmac_key: str
     cookie_secure: bool
     admin_email: str
     admin_password: str
@@ -47,9 +48,14 @@ class Settings:
         if len(secret_key) < 32:
             # Fail loudly at startup rather than run with a weak signing key.
             raise RuntimeError("SECRET_KEY must be set and at least 32 characters long")
+        audit_hmac_key = os.environ.get("AUDIT_HMAC_KEY", "")
+        if len(audit_hmac_key) < 32:
+            # The audit chain is keyed with this. Refuse to start rather than write unkeyed entries.
+            raise RuntimeError("AUDIT_HMAC_KEY must be set and at least 32 characters long")
         return Settings(
             database_url=_normalise_db_url(database_url),
             secret_key=secret_key,
+            audit_hmac_key=audit_hmac_key,
             cookie_secure=_bool("COOKIE_SECURE", True),  # secure unless explicitly turned off
             admin_email=os.environ.get("ADMIN_EMAIL", "").strip().lower(),
             admin_password=os.environ.get("ADMIN_PASSWORD", ""),
