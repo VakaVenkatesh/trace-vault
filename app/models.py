@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, LargeBinary, String, Text, Uuid, func, false
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, SmallInteger, String, Text, Uuid, func, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -93,6 +93,7 @@ class Grant(Base):
 AUDIT_ACTIONS = (
     "signup", "login", "login_failed", "logout",
     "upload", "share", "revoke", "view", "download", "delete", "access_denied",
+    "probe", "rate_limited",
 )
 
 
@@ -110,6 +111,10 @@ class AuditEntry(Base):
         CheckConstraint(
             "action in (" + ", ".join(f"'{a}'" for a in AUDIT_ACTIONS) + ")", name="ck_audit_log_action"
         ),
+        # These serve the rate-limit lookups, which read recent entries by user, email or action.
+        Index("ix_audit_log_actor_action_created", "actor_id", "action", "created_at"),
+        Index("ix_audit_log_email_action_created", "actor_email", "action", "created_at"),
+        Index("ix_audit_log_action_created", "action", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -122,3 +127,5 @@ class AuditEntry(Base):
     detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
     prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     entry_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    # 1 = plain SHA-256 (entries written before the key existed), 2 = HMAC-SHA256 keyed with AUDIT_HMAC_KEY
+    hash_version: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=2, server_default="1")
