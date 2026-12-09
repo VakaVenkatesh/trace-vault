@@ -112,3 +112,11 @@ Repository: https://github.com/VakaVenkatesh/trace-vault
 - **What was wrong:** the suggestion ignored the data already in production and the key-rotation risk.
 - **What I did instead:** I kept the plain SHA-256 chain, which I had chosen earlier, and documented the gap in THREATS.md: someone with direct database write access who switches the triggers off could recompute the chain.
 - **Commit:** docs: explain the unkeyed hash chain gap
+
+### 2026-12-09 - Audit trail: a migration test that did not test the real situation
+
+- **What I asked for:** to harden the audit trail with a keyed hash (HMAC) without breaking the entries already stored on the live database.
+- **What the tool produced:** versioned hashing (version 1 for old entries, version 2 keyed) and a migration, then a check of the migration against my development database.
+- **What was wrong:** that database held no audit entries, so the check proved nothing about old entries. The output said "0 existing audit entries".
+- **What I did instead:** Claude built a fresh database at the previous revision, wrote five entries the way the deployed code writes them, ran the migration, and confirmed the old chain verifies with 0 keyed entries, a new entry is keyed, and the database still refuses edits. It also wrote tests where an edited keyed entry, a keyed entry relabelled as old, and the wrong key are all detected.
+- **Commit:** feat: keyed audit hash chain with versioned entries
