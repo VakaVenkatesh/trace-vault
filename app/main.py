@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
@@ -69,10 +69,11 @@ async def http_error_page(request: Request, exc: StarletteHTTPException):
         return Response(status_code=303, headers=dict(exc.headers or {}))
     from app.web import templates
 
-    titles = {403: "Not allowed", 404: "Not found", 413: "Too large"}
+    titles = {403: "Not allowed", 404: "Not found", 413: "Too large", 429: "Too many requests"}
     return templates.TemplateResponse(
         request,
         "error.html",
         {"status": exc.status_code, "title": titles.get(exc.status_code, "Error"), "detail": str(exc.detail)},
         status_code=exc.status_code,
+        headers=dict(exc.headers or {}),
     )

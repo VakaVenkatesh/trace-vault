@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, throttle
 from app.models import Document, Grant, User
 
 LEVEL_RANK = {"view": 1, "download": 2}
@@ -28,12 +28,21 @@ def not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="Not found")
 
 
-def parse_id(raw: str) -> uuid.UUID:
-    """A malformed id is treated exactly like an unknown one."""
-    try:
-        return uuid.UUID(raw)
-    except ValueError:
-        raise not_found()
+def probe(db: Session, user: User, raw_id: str, attempt: str):
+    """A logged-in user named a document that does not exist (or a malformed id).
+
+    The answer is the same plain 404 as ever. The attempt is written to the audit trail,
+    but only the first 20 per user per hour; after that one `rate_limited` summary entry
+    is written and further probes are no longer recorded, so guessing cannot flood the log.
+    """
+    if throttle.probe_log_has_room(db, user):
+        audit.record(db, "probe", actor=user, detail=f"attempt={attempt} id={audit.clean_text(raw_id, 64)}")
+        db.commit()
+    else:
+        throttle.note_rate_limited(
+            db, "probe", actor=user, detail=f"cap={throttle.PROBE_LOG_CAP}/hour, further unknown-id requests are not recorded"
+        )
+    raise not_found()
 
 
 def deny(db: Session, user: User, document: Document, attempt: str, reason: str, status: int, message: str):
@@ -42,7 +51,9 @@ def deny(db: Session, user: User, document: Document, attempt: str, reason: str,
     Only requests naming a document that really exists are recorded; random or
     malformed ids are not, so guessing cannot fill the log with junk entries.
     The entry is committed here because the request is about to end with an error.
+    Past 60 refusals in 10 minutes, a user gets 429 and nothing more is written.
     """
+    throttle.check_refused_limit(db, user)
     audit.record(
         db, "access_denied", actor=user, document_id=document.id, detail=f"attempt={attempt} reason={reason}"
     )
@@ -75,12 +86,15 @@ def load_access(db: Session, user: User, raw_id: str, attempt: str = "open") -> 
     Raises 404 unless the user is the owner, an admin, or holds a grant.
     Deleted documents do not exist for anyone.
     """
-    doc_id = parse_id(raw_id)
+    try:
+        doc_id = uuid.UUID(raw_id)
+    except ValueError:
+        probe(db, user, raw_id, attempt)
     document = db.execute(
         select(Document).where(Document.id == doc_id, Document.deleted_at.is_(None))
     ).scalar_one_or_none()
     if document is None:
-        raise not_found()
+        probe(db, user, raw_id, attempt)
 
     is_owner = document.owner_id == user.id
     grant_level = None
@@ -120,9 +134,13 @@ def require_manage(db: Session, user: User, raw_id: str, attempt: str) -> Access
 def require_audit_access(db: Session, user: User, raw_id: str) -> Document:
     """For a document's audit trail: owner or admin only. Works for deleted documents too,
     because the history of a deleted document must stay readable."""
-    document = db.execute(select(Document).where(Document.id == parse_id(raw_id))).scalar_one_or_none()
+    try:
+        doc_id = uuid.UUID(raw_id)
+    except ValueError:
+        probe(db, user, raw_id, "audit")
+    document = db.execute(select(Document).where(Document.id == doc_id)).scalar_one_or_none()
     if document is None:
-        raise not_found()
+        probe(db, user, raw_id, "audit")
     if not (document.owner_id == user.id or user.is_admin):
         deny(db, user, document, "audit", "not_owner", 404, "Not found")
     return document

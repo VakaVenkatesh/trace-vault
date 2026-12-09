@@ -1,16 +1,14 @@
 from fastapi import APIRouter, Depends, Form, Request
-from datetime import timedelta
-
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, throttle
 from app.config import settings
 from app.db import get_db
 from app.deps import current_user
-from app.models import AuditEntry, User, utcnow
+from app.models import User
 from app.security import (
     hash_password,
     is_valid_email,
@@ -24,31 +22,6 @@ from app.web import render, verify_csrf
 router = APIRouter()
 
 GENERIC_LOGIN_ERROR = "Incorrect email or password."
-THROTTLE_ERROR = "Too many failed login attempts. Wait 15 minutes and try again."
-MAX_FAILED_LOGINS = 10
-FAILED_LOGIN_WINDOW = timedelta(minutes=15)
-
-
-def too_many_failed_logins(db: Session, email: str) -> bool:
-    """True when this account name has 10 failed logins in the last 15 minutes
-    (counting only failures since its last successful login).
-
-    Uses the audit trail itself, so it needs no extra table. Counting by the typed
-    email means unknown emails are throttled exactly like real ones.
-    """
-    email = audit.actor_email_key(email)  # match the stored form, and never send a NUL byte to the database
-    since = utcnow() - FAILED_LOGIN_WINDOW
-    last_success = db.execute(
-        select(func.max(AuditEntry.created_at)).where(AuditEntry.action == "login", AuditEntry.actor_email == email)
-    ).scalar_one()
-    if last_success is not None and last_success > since:
-        since = last_success
-    failures = db.execute(
-        select(func.count())
-        .select_from(AuditEntry)
-        .where(AuditEntry.action == "login_failed", AuditEntry.actor_email == email, AuditEntry.created_at > since)
-    ).scalar_one()
-    return failures >= MAX_FAILED_LOGINS
 
 
 def _redirect_with_session(db: Session, user: User, old_token: str | None) -> RedirectResponse:
@@ -82,6 +55,7 @@ def signup(
     password: str = Form(""),
     db: Session = Depends(get_db),
 ):
+    throttle.check_signup_limit(db)
     email = normalise_email(email)
     error = None
     if not is_valid_email(email):
@@ -92,6 +66,14 @@ def signup(
         shown = email if is_valid_email(email) else ""
         return render(request, "signup.html", {"error": error, "email": shown}, status_code=400)
 
+    if db.execute(select(User.id).where(User.email == email)).first() is not None:
+        # Checked before the (slow) password hashing, so repeated duplicates cost almost nothing.
+        return render(
+            request,
+            "signup.html",
+            {"error": "An account with this email already exists.", "email": email},
+            status_code=400,
+        )
     user = User(email=email, password_hash=hash_password(password), is_admin=False)
     db.add(user)
     try:
@@ -124,11 +106,14 @@ def login(
 ):
     email = normalise_email(email)
     shown = email if is_valid_email(email) else ""
-    if too_many_failed_logins(db, email):
+    wait = throttle.login_wait_seconds(db, email)
+    if wait:
         # Blocked attempts are not written to the audit trail, so an attacker cannot
         # use them to grow the log; the failures that caused the block are already there.
-        response = render(request, "login.html", {"error": THROTTLE_ERROR, "email": shown}, status_code=429)
-        response.headers["Retry-After"] = str(int(FAILED_LOGIN_WINDOW.total_seconds()))
+        waiting = f"{wait} seconds" if wait < 60 else f"{-(-wait // 60)} minutes"
+        message = f"Too many failed login attempts for this account. Try again in about {waiting}."
+        response = render(request, "login.html", {"error": message, "email": shown}, status_code=429)
+        response.headers["Retry-After"] = str(wait)
         return response
     # An address that cannot be valid is never sent to the database; it simply fails like any wrong login.
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none() if is_valid_email(email) else None

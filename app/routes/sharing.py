@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from app import audit
+from app import audit, throttle
 from app.authz import LEVEL_RANK, require_manage
 from app.db import get_db
 from app.deps import require_user
@@ -28,6 +28,7 @@ def share(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
+    throttle.check_share_limit(db, user)
     access = require_manage(db, user, doc_id, "share")  # owner or admin only
     if level not in LEVEL_RANK:
         return render_detail(request, db, user, access, error="Choose view or download.", status_code=400)
