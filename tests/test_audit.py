@@ -160,14 +160,25 @@ def test_admin_without_a_grant_is_recorded_when_refused_contents(make_client, tw
     assert entries()[-1].detail == "attempt=download reason=admin_no_grant"
 
 
-def test_unknown_ids_and_logged_out_visitors_leave_no_entries(make_client, two):
-    alice, _ = two
+def test_logged_out_visitors_leave_no_entries(make_client, two):
     anon = make_client()
     before = len(entries())
-    alice.get(f"/documents/{uuid.uuid4()}/download")
-    alice.get("/documents/not-a-uuid/view")
     anon.get(f"/documents/{uuid.uuid4()}/download")
+    anon.get("/documents/not-a-uuid/view")
     assert len(entries()) == before
+
+
+def test_unknown_and_malformed_ids_are_recorded_as_probes(two):
+    alice, _ = two
+    missing = str(uuid.uuid4())
+    assert alice.get(f"/documents/{missing}/download").status_code == 404
+    assert alice.get("/documents/not-a-uuid/view").status_code == 404
+    probes = [e for e in entries() if e.action == "probe"]
+    assert [(e.actor_email, e.detail) for e in probes] == [
+        ("alice@example.com", f"attempt=download id={missing}"),
+        ("alice@example.com", "attempt=view id=not-a-uuid"),
+    ]
+    assert all(e.document_id is None for e in probes)
 
 
 # ---------------------------------------------------- atomic with the action

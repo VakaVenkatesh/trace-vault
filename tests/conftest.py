@@ -12,6 +12,7 @@ if not _test_url or "test" not in _test_url.rsplit("/", 1)[-1]:
     raise RuntimeError('Set TEST_DATABASE_URL to a database whose name contains "test".')
 os.environ["DATABASE_URL"] = _test_url
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-at-least-32-characters-long"
+os.environ["AUDIT_HMAC_KEY"] = "test-audit-hmac-key-that-is-at-least-32-chars"
 os.environ["COOKIE_SECURE"] = "false"  # the test client talks plain http
 os.environ["ADMIN_EMAIL"] = ""
 os.environ["ADMIN_PASSWORD"] = ""

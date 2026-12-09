@@ -41,7 +41,7 @@ def test_render_blueprint_runs_migrations_then_the_server_and_checks_ping():
 def test_render_blueprint_contains_no_secrets():
     text = (ROOT / "render.yaml").read_text()
     assert "postgresql://" not in text and "postgres://" not in text
-    for secret in ("DATABASE_URL", "ADMIN_EMAIL", "ADMIN_PASSWORD"):
+    for secret in ("DATABASE_URL", "ADMIN_EMAIL", "ADMIN_PASSWORD", "AUDIT_HMAC_KEY"):
         assert re.search(rf"key: {secret}\n\s+sync: false", text), secret
     assert re.search(r"key: SECRET_KEY\n\s+generateValue: true", text)
     assert 'key: COOKIE_SECURE\n        value: "true"' in text

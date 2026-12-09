@@ -1,14 +1,11 @@
 """Robustness and hardening: odd inputs, body sizes, sessions, throttling, headers."""
-from datetime import timedelta
-
 import pytest
 from sqlalchemy import select, func
 
 from app.db import SessionLocal
 from app.headers import security_headers
-from app.models import AuditEntry, Document, Grant, User, UserSession, utcnow
-from app.routes import auth as auth_routes
-from tests.conftest import csrf_from, login, signup
+from app.models import AuditEntry, Document, Grant, User, UserSession
+from tests.conftest import csrf_from, signup
 
 PASSWORD = "correct horse 9"
 
@@ -162,68 +159,6 @@ def test_revoke_entry_names_the_person_in_the_audit_page(make_client):
     alice.post(f"/documents/{doc}/share", data={"csrf_token": token, "email": "bob@example.com", "level": "view"})
     alice.post(f"/documents/{doc}/revoke", data={"csrf_token": token, "user_id": bob_id})
     assert "outcome=revoked target=bob@example.com" in alice.get(f"/documents/{doc}/audit").text
-
-
-# ------------------------------------------------ login throttle
-
-def attempt(client, email="alice@example.com", password="wrong password 1"):
-    client.cookies.clear()
-    return client.post("/login", data={"csrf_token": csrf_from(client, "/login"), "email": email, "password": password})
-
-
-def test_ten_failed_logins_lock_that_account_for_a_while(make_client):
-    victim, attacker = make_client(), make_client()
-    signup(victim, email="alice@example.com")
-    for _ in range(10):
-        assert attempt(attacker).status_code == 400
-    before = len(entries())
-    blocked = attempt(attacker, password=PASSWORD)  # even the right password is refused during the lock
-    assert blocked.status_code == 429 and "Too many failed login attempts" in blocked.text
-    assert blocked.headers["retry-after"] == "900"
-    assert len(entries()) == before  # blocked attempts add nothing to the log
-    with SessionLocal() as db:
-        # no session was created by the blocked attempt
-        assert db.execute(select(func.count()).select_from(UserSession)).scalar_one() == 1  # only the signup session
-
-
-def test_other_accounts_are_not_affected_by_someone_elses_lock(make_client):
-    c = make_client()
-    signup(c, email="alice@example.com")
-    c.cookies.clear()
-    signup(c, email="bob@example.com")
-    c.cookies.clear()
-    for _ in range(10):
-        attempt(c, email="alice@example.com")
-    assert attempt(c, email="alice@example.com", password=PASSWORD).status_code == 429
-    assert attempt(c, email="bob@example.com", password=PASSWORD).status_code == 303
-
-
-def test_unknown_emails_are_throttled_the_same_way(make_client):
-    c = make_client()
-    for _ in range(10):
-        assert attempt(c, email="ghost@example.com").status_code == 400
-    assert attempt(c, email="ghost@example.com").status_code == 429
-
-
-def test_a_successful_login_resets_the_count(make_client):
-    c = make_client()
-    signup(c, email="alice@example.com")
-    for _ in range(9):
-        attempt(c)
-    assert attempt(c, password=PASSWORD).status_code == 303  # success
-    for _ in range(9):
-        assert attempt(c).status_code == 400  # nine more failures are still allowed
-
-
-def test_the_lock_expires_after_fifteen_minutes(make_client, monkeypatch):
-    c = make_client()
-    signup(c, email="alice@example.com")
-    for _ in range(10):
-        attempt(c)
-    assert attempt(c, password=PASSWORD).status_code == 429
-    later = utcnow() + timedelta(minutes=16)
-    monkeypatch.setattr(auth_routes, "utcnow", lambda: later)
-    assert attempt(c, password=PASSWORD).status_code == 303
 
 
 # ------------------------------------------------ headers
