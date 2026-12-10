@@ -203,8 +203,8 @@ def test_signup_is_limited_site_wide_and_noted_once(make_client, clock, monkeypa
         assert signup(make_client(), email=f"user{i}@example.com").status_code == 303
     c = make_client()
     token = csrf_from(c, "/signup")
-    r1 = c.post("/signup", data={"csrf_token": token, "email": "late@example.com", "password": PASSWORD})
-    r2 = c.post("/signup", data={"csrf_token": token, "email": "late2@example.com", "password": PASSWORD})
+    r1 = c.post("/signup", data={"csrf_token": token, "email": "late@example.com", "password": PASSWORD, "confirm_password": PASSWORD})
+    r2 = c.post("/signup", data={"csrf_token": token, "email": "late2@example.com", "password": PASSWORD, "confirm_password": PASSWORD})
     assert r1.status_code == r2.status_code == 429 and retry_after(r1) > 0
     notes = entries("rate_limited")
     assert len(notes) == 1 and notes[0].actor_id is None and "kind=signup" in notes[0].detail
@@ -221,7 +221,7 @@ def test_duplicate_signups_do_not_run_the_slow_password_hash(make_client, monkey
 
     monkeypatch.setattr(auth_routes, "hash_password", must_not_run)
     c = make_client()
-    r = c.post("/signup", data={"csrf_token": csrf_from(c, "/signup"), "email": "alice@example.com", "password": PASSWORD})
+    r = c.post("/signup", data={"csrf_token": csrf_from(c, "/signup"), "email": "alice@example.com", "password": PASSWORD, "confirm_password": PASSWORD})
     assert r.status_code == 400 and "already exists" in r.text
 
 

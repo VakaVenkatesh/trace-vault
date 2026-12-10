@@ -69,7 +69,8 @@ def csrf_from(client, path: str) -> str:
 
 def signup(client, email="alice@example.com", password="correct horse 9"):
     return client.post(
-        "/signup", data={"email": email, "password": password, "csrf_token": csrf_from(client, "/signup")}
+        "/signup",
+        data={"email": email, "password": password, "confirm_password": password, "csrf_token": csrf_from(client, "/signup")},
     )
 
 

@@ -99,7 +99,7 @@ def test_signup_while_holding_a_session_ends_that_session(client):
     signup(client, email="alice@example.com")
     client.post(
         "/signup",
-        data={"csrf_token": csrf_from(client, "/documents"), "email": "bob@example.com", "password": PASSWORD},
+        data={"csrf_token": csrf_from(client, "/documents"), "email": "bob@example.com", "password": PASSWORD, "confirm_password": PASSWORD},
     )
     assert session_count() == 1
 
@@ -121,6 +121,7 @@ def test_signup_cannot_create_an_admin_by_adding_form_fields(client):
             "csrf_token": csrf_from(client, "/signup"),
             "email": "sneaky@example.com",
             "password": PASSWORD,
+            "confirm_password": PASSWORD,
             "is_admin": "true",
             "admin": "1",
             "role": "admin",
@@ -133,7 +134,7 @@ def test_signup_cannot_create_an_admin_by_adding_form_fields(client):
 @pytest.mark.parametrize("extra", [{"next": "https://evil.example"}, {"redirect": "//evil.example"}, {"return_to": "https://evil.example/x"}])
 def test_auth_redirects_only_go_to_fixed_internal_paths(make_client, extra):
     c = make_client()
-    r = c.post("/signup?next=https://evil.example", data={"csrf_token": csrf_from(c, "/signup"), "email": "a@example.com", "password": PASSWORD, **extra})
+    r = c.post("/signup?next=https://evil.example", data={"csrf_token": csrf_from(c, "/signup"), "email": "a@example.com", "password": PASSWORD, "confirm_password": PASSWORD, **extra})
     assert r.headers["location"] == "/"
     r = c.post("/logout?next=https://evil.example", data={"csrf_token": csrf_from(c, "/documents"), **extra})
     assert r.headers["location"] == "/"
