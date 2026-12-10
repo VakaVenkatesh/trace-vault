@@ -53,6 +53,7 @@ def signup(
     request: Request,
     email: str = Form(""),
     password: str = Form(""),
+    confirm_password: str = Form(""),
     db: Session = Depends(get_db),
 ):
     throttle.check_signup_limit(db)
@@ -62,6 +63,8 @@ def signup(
         error = "Enter a valid email address."
     else:
         error = password_problem(password)
+        if error is None and password != confirm_password:
+            error = "The two passwords do not match."
     if error:
         shown = email if is_valid_email(email) else ""
         return render(request, "signup.html", {"error": error, "email": shown}, status_code=400)
